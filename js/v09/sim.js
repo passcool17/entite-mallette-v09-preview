@@ -1,11 +1,11 @@
 // Entité v0.9 case simulator host. The game itself is js/v09/engine.js (pure); this file only maps the
 // simulated case controls to protocol events, and draws the engine's view on the case parts.
 // URL: ?seed=N  ?ep=j1..j10|call (debug start)  ?hw=lights,vibe (optional add-ons; no crystal socket)  ?debug=1  ?fast=1 (voice 0.15 s)  ?frames=turq (turquoise screen frames, default off)  ?lang=fr|en (default fr, kept in localStorage by the manual's switch)  ?voix=tts (speech synthesis in the chosen language instead of the recorded files)
-import * as E from './engine.js?v=809a18c';
-import { createAudio } from './audio.js?v=809a18c';
-import { createManual } from './manual.js?v=809a18c';
-import { captionScrollTiming } from './caption.js?v=809a18c';
-import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=809a18c';
+import * as E from './engine.js?v=9cd65d7';
+import { createAudio } from './audio.js?v=9cd65d7';
+import { createManual } from './manual.js?v=9cd65d7';
+import { captionScrollTiming } from './caption.js?v=9cd65d7';
+import { voiceWindow, LOSE_SOON_S } from './prefetch.js?v=9cd65d7';
 import { createEye } from '../eye.js?v=0.8.3';
 import { EYE, CYD, deepMerge } from '../eye-config.js?v=0.8.3';
 
@@ -43,7 +43,7 @@ const store = {
 // ?musicrate=main: music on the main AudioContext (0.9.3 path), for an A/B listen against the 0.9.4 32 kHz music context.
 const audio = createAudio({ muted: q.has('mute') ? q.get('mute') === '1' : store.get(), assets: q.get('assets') !== '0', musicRate: q.get('musicrate') === 'main' ? 0 : 32000 });
 audio.setVoiceDir(LANG === 'en' ? 'v/' : '../audio-fr/v/');
-if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audio.warm(), { timeout: 4000 }); else setTimeout(() => audio.warm(), 1500);
+if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, { timeout: 4000 }); else setTimeout(() => { if (voiceModeOf() !== 'tts') audio.warm(); }, 1500);
 
 const voice = (() => {
   const queue = []; let busy = false, gen = 0, cur = null, voices = [];
@@ -224,7 +224,7 @@ function setLang(l) {
   winKey = '';
   relabel();
 }
-function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } }
+function setVoiceMode(m) { try { localStorage.setItem(VOICE_KEY, m); } catch { /* not kept */ } winKey = ''; if (m !== 'tts') audio.warm(); else audio.prefetch([]); }
 
 // ---------------- build the case ----------------
 const bays = [], ports = [], knobs = [];
@@ -941,6 +941,7 @@ let lastSecs = -1;
 // ---------------- voice prefetch window (0.9.4): the current step + the next one, not all 119 files ----------------
 let winKey = '', winRetryAt = 0;
 function prefetchVoices(secs) {
+  if (voiceModeOf() === 'tts') { winKey = 'tts'; return; }             // speech synthesis: do not download recorded voice files
   const key = `${S.phase}|${S.game}|${S.phase === 'play' && secs >= 0 && secs <= LOSE_SOON_S}`;
   if (key === winKey || performance.now() < winRetryAt) return;
   winKey = key;
@@ -985,7 +986,7 @@ function frame() {
 }
 
 async function main() {
-  const load = async (l) => { try { return await (await fetch(`strings/v09-${l}.json?v=809a18c`)).json(); } catch { return {}; } };
+  const load = async (l) => { try { return await (await fetch(`strings/v09-${l}.json?v=9cd65d7`)).json(); } catch { return {}; } };
   const [en, fr] = await Promise.all([load('en'), load('fr')]);
   STRS = { en, fr }; STR = STRS[LANG]?.sim ? STRS[LANG] : STRS.en;
   voice.refresh();
